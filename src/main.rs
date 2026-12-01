@@ -2,10 +2,18 @@ fn main() {
     println!("Hello, world!");
     let mut robot = Robot::new(10);
     robot.hello();
-    robot.move_up();
-    Robot::move_down(&mut robot);
-    robot.move_right();
-    robot.move_left();
+    robot.move_robot(Direction::Up);
+    Robot::move_robot(&mut robot, Direction::Down);
+    robot.move_robot(Direction::Right);
+    robot.move_robot(Direction::Left);
+}
+
+#[derive(PartialEq)]
+enum Direction {
+    Up,
+    Down,
+    Left,
+    Right,
 }
 
 struct Robot {
@@ -22,16 +30,15 @@ impl Robot {
         println!("Hi my id is {}, I am on ({}/{})", self.id, self.x, self.y)
     }
 
-    fn move_up(&mut self) {
-        self.y += 1;
-    }
-    fn move_down(&mut self) {
-        self.y -= 1;
-    }
-    fn move_right(&mut self) {
-        self.x += 1;
-    }
-    fn move_left(&mut self) {
-        self.x -= 1;
+    fn move_robot(&mut self, direction: Direction) {
+        if direction == Direction::Up {
+            self.y += 1;
+        } else if direction == Direction::Down {
+            self.y -= 1;
+        } else if direction == Direction::Left {
+            self.x -= 1;
+        } else if direction == Direction::Right {
+            self.x += 1;
+        }
     }
 }
