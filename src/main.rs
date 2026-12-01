@@ -1,7 +1,11 @@
 fn main() {
     println!("Hello, world!");
-    let robot = Robot::new(10);
+    let mut robot = Robot::new(10);
     robot.hello();
+    robot.move_up();
+    Robot::move_down(&mut robot);
+    robot.move_right();
+    robot.move_left();
 }
 
 struct Robot {
@@ -16,5 +20,18 @@ impl Robot {
     }
     fn hello(&self) {
         println!("Hi my id is {}, I am on ({}/{})", self.id, self.x, self.y)
+    }
+
+    fn move_up(&mut self) {
+        self.y += 1;
+    }
+    fn move_down(&mut self) {
+        self.y -= 1;
+    }
+    fn move_right(&mut self) {
+        self.x += 1;
+    }
+    fn move_left(&mut self) {
+        self.x -= 1;
     }
 }
