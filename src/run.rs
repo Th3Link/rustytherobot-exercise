@@ -7,23 +7,23 @@ pub fn run() {
     println!("{robot}");
     println!("{robot2}");
     let _ = robot
-        .move_robot(Direction::Up(4), &robot2)
+        .move_robot(Direction::Up(4), Some(&robot2))
         .inspect_err(|e| println!("Received Error: {e:?}"));
     let _ = robot2
-        .move_robot(Direction::Up(4), &robot)
+        .move_robot(Direction::Up(4), Some(&robot))
         .inspect_err(|e| println!("Received Error: {e:?}"));
     let _ = robot
-        .move_robot(Direction::Up(3), &robot2)
+        .move_robot(Direction::Up(3), Some(&robot2))
         .inspect_err(|e| println!("Received Error: {e:?}"));
     let _ = robot2
-        .move_robot(Direction::Up(3), &robot)
+        .move_robot(Direction::Up(3), Some(&robot))
         .inspect_err(|e| println!("Received Error: {e:?}"));
     println!("{robot}");
-    let _ = Robot::move_robot(&mut robot, Direction::Down, &robot2);
+    let _ = Robot::move_robot(&mut robot, Direction::Down, Some(&robot2));
     println!("{robot}");
-    let _ = robot.move_robot(Direction::Right, &robot2);
+    let _ = robot.move_robot(Direction::Right, Some(&robot2));
     println!("{robot}");
     robot.charge();
-    let _ = robot.move_robot(Direction::Left, &robot2);
+    let _ = robot.move_robot(Direction::Left, Some(&robot2));
     println!("{robot}");
 }

@@ -1,6 +1,6 @@
 use std::fmt::Display;
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum MovementError {
     TooFar,
     WouldCollide,
@@ -18,7 +18,7 @@ pub trait Movable {
     fn move_robot(
         &mut self,
         direction: Direction,
-        other_robot: &Robot,
+        other_robot: Option<&Robot>,
     ) -> Result<(), MovementError>;
 }
 
@@ -32,9 +32,11 @@ impl Movable for Robot {
     fn move_robot(
         &mut self,
         direction: Direction,
-        other_robot: &Robot,
+        other_robot: Option<&Robot>,
     ) -> Result<(), MovementError> {
-        self.would_collide(&direction, other_robot)?;
+        if let Some(other_robot) = other_robot {
+            self.would_collide(&direction, other_robot)?;
+        }
         match direction {
             Direction::Up(step) => {
                 if step > 3 {
@@ -110,5 +112,28 @@ impl Robot {
         } else {
             Ok(())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn move_robot() {
+        let mut robot = Robot::new(16);
+        let result = robot.move_robot(Direction::Up(3), None);
+        assert!(result.is_ok());
+        assert_eq!(robot.position.0, 0);
+        assert_eq!(robot.position.1, 3);
+    }
+
+    #[test]
+    fn move_robot_toofar() {
+        let mut robot = Robot::new(16);
+        let result = robot.move_robot(Direction::Up(4), None);
+        assert_eq!(result, Err(MovementError::TooFar));
+        assert_eq!(robot.position.0, 0);
+        assert_eq!(robot.position.1, 0);
     }
 }
