@@ -1,6 +1,8 @@
 mod robot;
+mod world;
 
 use robot::{Direction, Robot};
+use world::Wall;
 
 fn main() {
     println!("Hello, world!");
