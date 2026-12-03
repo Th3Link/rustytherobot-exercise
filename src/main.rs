@@ -4,16 +4,32 @@ fn main() {
     let mut robot2 = Robot::new(11);
     robot.hello();
     robot2.hello();
-    robot.move_robot(Direction::Up(3), &robot2);
-    robot2.move_robot(Direction::Up(3), &robot);
+    let _ = robot
+        .move_robot(Direction::Up(4), &robot2)
+        .inspect_err(|e| println!("Received Error: {e:?}"));
+    let _ = robot2
+        .move_robot(Direction::Up(4), &robot)
+        .inspect_err(|e| println!("Received Error: {e:?}"));
+    let _ = robot
+        .move_robot(Direction::Up(3), &robot2)
+        .inspect_err(|e| println!("Received Error: {e:?}"));
+    let _ = robot2
+        .move_robot(Direction::Up(3), &robot)
+        .inspect_err(|e| println!("Received Error: {e:?}"));
     robot.hello();
-    Robot::move_robot(&mut robot, Direction::Down, &robot2);
+    let _ = Robot::move_robot(&mut robot, Direction::Down, &robot2);
     robot.hello();
-    robot.move_robot(Direction::Right, &robot2);
+    let _ = robot.move_robot(Direction::Right, &robot2);
     robot.hello();
     robot.charge();
-    robot.move_robot(Direction::Left, &robot2);
+    let _ = robot.move_robot(Direction::Left, &robot2);
     robot.hello();
+}
+
+#[derive(Debug)]
+enum MovementError {
+    TooFar,
+    WouldCollide,
 }
 
 #[derive(PartialEq)]
@@ -45,13 +61,17 @@ impl Robot {
         )
     }
 
-    fn move_robot(&mut self, direction: Direction, other_robot: &Robot) {
-        if self.would_collide(&direction, other_robot) {
-            println!("the robots would collide");
-            return;
-        }
+    fn move_robot(
+        &mut self,
+        direction: Direction,
+        other_robot: &Robot,
+    ) -> Result<(), MovementError> {
+        self.would_collide(&direction, other_robot)?;
         match direction {
             Direction::Up(step) => {
+                if step > 3 {
+                    return Err(MovementError::TooFar);
+                }
                 self.position.1 += step;
                 self.battery_level -= step;
             }
@@ -68,13 +88,18 @@ impl Robot {
                 self.battery_level -= 1;
             }
         }
+        Ok(())
     }
 
     fn charge(&mut self) {
         self.battery_level = 200;
     }
 
-    fn would_collide(&self, direction: &Direction, other_robot: &Robot) -> bool {
+    fn would_collide(
+        &self,
+        direction: &Direction,
+        other_robot: &Robot,
+    ) -> Result<(), MovementError> {
         let mut position = self.position;
 
         match direction {
@@ -92,6 +117,10 @@ impl Robot {
             }
         }
 
-        position == other_robot.position
+        if position == other_robot.position {
+            Err(MovementError::WouldCollide)
+        } else {
+            Ok(())
+        }
     }
 }
