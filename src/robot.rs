@@ -1,3 +1,5 @@
+use std::fmt::Display;
+
 #[derive(Debug)]
 pub enum MovementError {
     TooFar,
@@ -58,6 +60,16 @@ impl Movable for Robot {
     }
 }
 
+impl Display for Robot {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "Hi my id is {}, I am on ({}/{}). My battery level is at {}",
+            self.id, self.position.0, self.position.1, self.battery_level
+        )
+    }
+}
+
 impl Robot {
     pub fn new(id: i32) -> Self {
         Self {
@@ -65,12 +77,6 @@ impl Robot {
             position: (0, 0),
             battery_level: 200,
         }
-    }
-    pub fn hello(&self) {
-        println!(
-            "Hi my id is {}, I am on ({}/{}). My battery level is at {}",
-            self.id, self.position.0, self.position.1, self.battery_level
-        )
     }
 
     pub fn charge(&mut self) {

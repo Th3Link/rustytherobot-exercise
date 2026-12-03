@@ -4,8 +4,8 @@ pub fn run() {
     println!("Hello, world!");
     let mut robot = Robot::new(10);
     let mut robot2 = Robot::new(11);
-    robot.hello();
-    robot2.hello();
+    println!("{robot}");
+    println!("{robot2}");
     let _ = robot
         .move_robot(Direction::Up(4), &robot2)
         .inspect_err(|e| println!("Received Error: {e:?}"));
@@ -18,12 +18,12 @@ pub fn run() {
     let _ = robot2
         .move_robot(Direction::Up(3), &robot)
         .inspect_err(|e| println!("Received Error: {e:?}"));
-    robot.hello();
+    println!("{robot}");
     let _ = Robot::move_robot(&mut robot, Direction::Down, &robot2);
-    robot.hello();
+    println!("{robot}");
     let _ = robot.move_robot(Direction::Right, &robot2);
-    robot.hello();
+    println!("{robot}");
     robot.charge();
     let _ = robot.move_robot(Direction::Left, &robot2);
-    robot.hello();
+    println!("{robot}");
 }
