@@ -1,4 +1,4 @@
-use crate::robot::{Direction, Robot};
+use crate::robot::{Direction, Movable, Robot};
 
 pub fn run() {
     println!("Hello, world!");

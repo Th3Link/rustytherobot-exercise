@@ -12,28 +12,22 @@ pub enum Direction {
     Right,
 }
 
+pub trait Movable {
+    fn move_robot(
+        &mut self,
+        direction: Direction,
+        other_robot: &Robot,
+    ) -> Result<(), MovementError>;
+}
+
 pub struct Robot {
     id: i32,
     position: (i32, i32),
     battery_level: i32,
 }
 
-impl Robot {
-    pub fn new(id: i32) -> Self {
-        Self {
-            id,
-            position: (0, 0),
-            battery_level: 200,
-        }
-    }
-    pub fn hello(&self) {
-        println!(
-            "Hi my id is {}, I am on ({}/{}). My battery level is at {}",
-            self.id, self.position.0, self.position.1, self.battery_level
-        )
-    }
-
-    pub fn move_robot(
+impl Movable for Robot {
+    fn move_robot(
         &mut self,
         direction: Direction,
         other_robot: &Robot,
@@ -61,6 +55,22 @@ impl Robot {
             }
         }
         Ok(())
+    }
+}
+
+impl Robot {
+    pub fn new(id: i32) -> Self {
+        Self {
+            id,
+            position: (0, 0),
+            battery_level: 200,
+        }
+    }
+    pub fn hello(&self) {
+        println!(
+            "Hi my id is {}, I am on ({}/{}). My battery level is at {}",
+            self.id, self.position.0, self.position.1, self.battery_level
+        )
     }
 
     pub fn charge(&mut self) {
