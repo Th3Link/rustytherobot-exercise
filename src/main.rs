@@ -50,19 +50,23 @@ impl Robot {
             println!("the robots would collide");
             return;
         }
-
-        if let Direction::Up(step) = direction {
-            self.position.1 += step;
-            self.battery_level -= step;
-        } else if direction == Direction::Down {
-            self.position.1 -= 1;
-            self.battery_level -= 1;
-        } else if direction == Direction::Left {
-            self.position.0 -= 1;
-            self.battery_level -= 1;
-        } else if direction == Direction::Right {
-            self.position.0 += 1;
-            self.battery_level -= 1;
+        match direction {
+            Direction::Up(step) => {
+                self.position.1 += step;
+                self.battery_level -= step;
+            }
+            Direction::Down => {
+                self.position.1 -= 1;
+                self.battery_level -= 1;
+            }
+            Direction::Left => {
+                self.position.0 -= 1;
+                self.battery_level -= 1;
+            }
+            Direction::Right => {
+                self.position.0 += 1;
+                self.battery_level -= 1;
+            }
         }
     }
 
@@ -72,14 +76,20 @@ impl Robot {
 
     fn would_collide(&self, direction: &Direction, other_robot: &Robot) -> bool {
         let mut position = self.position;
-        if let Direction::Up(step) = direction {
-            position.1 += step;
-        } else if direction == &Direction::Down {
-            position.1 -= 1;
-        } else if direction == &Direction::Left {
-            position.0 -= 1;
-        } else if direction == &Direction::Right {
-            position.0 += 1;
+
+        match direction {
+            Direction::Up(step) => {
+                position.1 += step;
+            }
+            Direction::Down => {
+                position.1 -= 1;
+            }
+            Direction::Left => {
+                position.0 -= 1;
+            }
+            Direction::Right => {
+                position.0 += 1;
+            }
         }
 
         position == other_robot.position
