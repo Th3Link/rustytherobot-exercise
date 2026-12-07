@@ -1,5 +1,8 @@
 use std::fmt::Display;
 
+const MAX_UP_STPES: i32 = 3;
+const MAX_BATTERY_LEVEL: i32 = 200;
+
 #[derive(Debug, PartialEq)]
 pub enum MovementError {
     TooFar,
@@ -39,7 +42,7 @@ impl Movable for Robot {
         }
         match direction {
             Direction::Up(step) => {
-                if step > 3 {
+                if step > MAX_UP_STPES {
                     return Err(MovementError::TooFar);
                 }
                 self.position.1 += step;
@@ -77,12 +80,12 @@ impl Robot {
         Self {
             id,
             position: (0, 0),
-            battery_level: 200,
+            battery_level: MAX_BATTERY_LEVEL,
         }
     }
 
     pub fn charge(&mut self) {
-        self.battery_level = 200;
+        self.battery_level = MAX_BATTERY_LEVEL;
     }
 
     fn would_collide(
@@ -122,7 +125,7 @@ mod tests {
     #[test]
     fn move_robot() {
         let mut robot = Robot::new(16);
-        let result = robot.move_robot(Direction::Up(3), None);
+        let result = robot.move_robot(Direction::Up(MAX_UP_STPES), None);
         assert!(result.is_ok());
         assert_eq!(robot.position.0, 0);
         assert_eq!(robot.position.1, 3);
@@ -131,7 +134,7 @@ mod tests {
     #[test]
     fn move_robot_toofar() {
         let mut robot = Robot::new(16);
-        let result = robot.move_robot(Direction::Up(4), None);
+        let result = robot.move_robot(Direction::Up(MAX_UP_STPES + 1), None);
         assert_eq!(result, Err(MovementError::TooFar));
         assert_eq!(robot.position.0, 0);
         assert_eq!(robot.position.1, 0);
