@@ -69,7 +69,7 @@ impl Display for Robot {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "Hi my id is {}, I am on ({}/{}). My battery level is at {}",
+            "Hi my id is {}, I am on ({}/{}). My battery level is at {} on aarch64",
             self.id, self.position.0, self.position.1, self.battery_level
         )
     }
