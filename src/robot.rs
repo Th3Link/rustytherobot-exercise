@@ -25,6 +25,7 @@ pub trait Movable {
     ) -> Result<(), MovementError>;
 }
 
+#[derive(Debug)]
 pub struct Robot {
     id: i32,
     position: (i32, i32),
