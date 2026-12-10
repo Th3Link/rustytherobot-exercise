@@ -3,8 +3,8 @@ use tracing::{info, warn};
 
 pub fn run() {
     info!("Hello, world!");
-    let mut robot = Robot::new(10);
-    let mut robot2 = Robot::new(11);
+    let mut robot = Robot::new(10, String::from("Rusty"));
+    let mut robot2 = Robot::new(11, String::from("Walle"));
     info!(robot = ?robot, "this is the robot");
     info!("{robot2}");
     let _ = robot
@@ -20,6 +20,7 @@ pub fn run() {
         .move_robot(Direction::Up(3), Some(&robot))
         .inspect_err(|e| warn!("Received Error: {e:?}"));
     info!("{robot}");
+    robot.rename(String::from("RustyTwo"));
     let _ = Robot::move_robot(&mut robot, Direction::Down, Some(&robot2));
     info!("{robot}");
     let _ = robot.move_robot(Direction::Right, Some(&robot2));

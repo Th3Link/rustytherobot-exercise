@@ -28,6 +28,7 @@ pub trait Movable {
 #[derive(Debug)]
 pub struct Robot {
     id: i32,
+    name: String,
     position: (i32, i32),
     battery_level: i32,
 }
@@ -70,19 +71,24 @@ impl Display for Robot {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "Hi my id is {}, I am on ({}/{}). My battery level is at {} on aarch64",
-            self.id, self.position.0, self.position.1, self.battery_level
+            "Hi my id is {} and my name is {}, I am on ({}/{}). My battery level is at {} on aarch64",
+            self.id, self.name, self.position.0, self.position.1, self.battery_level
         )
     }
 }
 
 impl Robot {
-    pub fn new(id: i32) -> Self {
+    pub fn new(id: i32, name: String) -> Self {
         Self {
             id,
+            name,
             position: (0, 0),
             battery_level: MAX_BATTERY_LEVEL,
         }
+    }
+
+    pub fn rename(&mut self, new_name: String) {
+        self.name = new_name;
     }
 
     pub fn charge(&mut self) {
@@ -125,7 +131,7 @@ mod tests {
 
     #[test]
     fn move_robot() {
-        let mut robot = Robot::new(16);
+        let mut robot = Robot::new(16, String::from("Rusty"));
         let result = robot.move_robot(Direction::Up(MAX_UP_STPES), None);
         assert!(result.is_ok());
         assert_eq!(robot.position.0, 0);
@@ -134,7 +140,7 @@ mod tests {
 
     #[test]
     fn move_robot_toofar() {
-        let mut robot = Robot::new(16);
+        let mut robot = Robot::new(16, String::from("Rusty"));
         let result = robot.move_robot(Direction::Up(MAX_UP_STPES + 1), None);
         assert_eq!(result, Err(MovementError::TooFar));
         assert_eq!(robot.position.0, 0);
