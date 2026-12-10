@@ -78,17 +78,18 @@ impl Display for Robot {
 }
 
 impl Robot {
-    pub fn new(id: i32, name: String) -> Self {
+    pub fn new(id: i32, name: &str) -> Self {
         Self {
             id,
-            name,
+            name: String::from(name),
             position: (0, 0),
             battery_level: MAX_BATTERY_LEVEL,
         }
     }
 
-    pub fn rename(&mut self, new_name: String) {
-        self.name = new_name;
+    pub fn rename(&mut self, new_name: &str) {
+        tracing::info!(robot = self.name, new_name = new_name, "renamed robot");
+        self.name = String::from(new_name);
     }
 
     pub fn charge(&mut self) {
@@ -131,7 +132,7 @@ mod tests {
 
     #[test]
     fn move_robot() {
-        let mut robot = Robot::new(16, String::from("Rusty"));
+        let mut robot = Robot::new(16, &String::from("Rusty"));
         let result = robot.move_robot(Direction::Up(MAX_UP_STPES), None);
         assert!(result.is_ok());
         assert_eq!(robot.position.0, 0);
@@ -140,7 +141,7 @@ mod tests {
 
     #[test]
     fn move_robot_toofar() {
-        let mut robot = Robot::new(16, String::from("Rusty"));
+        let mut robot = Robot::new(16, "Rusty");
         let result = robot.move_robot(Direction::Up(MAX_UP_STPES + 1), None);
         assert_eq!(result, Err(MovementError::TooFar));
         assert_eq!(robot.position.0, 0);
