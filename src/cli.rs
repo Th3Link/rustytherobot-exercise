@@ -22,4 +22,5 @@ pub enum Command {
         #[command(subcommand)]
         direction: Direction,
     },
+    Info,
 }

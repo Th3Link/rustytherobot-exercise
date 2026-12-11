@@ -1,3 +1,5 @@
+use serde::{Deserialize, Serialize};
+
 use crate::direction::Direction;
 use std::fmt::Display;
 
@@ -13,12 +15,12 @@ pub enum MovementError {
 pub trait Movable {
     fn move_robot(
         &mut self,
-        direction: Direction,
+        direction: &Direction,
         other_robot: Option<&Robot>,
     ) -> Result<(), MovementError>;
 }
 
-#[derive(Debug)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct Robot {
     name: String,
     position: (i32, i32),
@@ -28,13 +30,13 @@ pub struct Robot {
 impl Movable for Robot {
     fn move_robot(
         &mut self,
-        direction: Direction,
+        direction: &Direction,
         other_robot: Option<&Robot>,
     ) -> Result<(), MovementError> {
         if let Some(other_robot) = other_robot {
-            self.would_collide(&direction, other_robot)?;
+            self.would_collide(direction, other_robot)?;
         }
-        match direction {
+        match *direction {
             Direction::Up { steps } => {
                 if steps > MAX_UP_STPES {
                     return Err(MovementError::TooFar);
@@ -76,6 +78,10 @@ impl Robot {
             position: (0, 0),
             battery_level: MAX_BATTERY_LEVEL,
         }
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
     }
 
     pub fn rename(&mut self, new_name: &str) {
@@ -125,7 +131,7 @@ mod tests {
     fn move_robot() {
         let mut robot = Robot::new(&String::from("Rusty"));
         let result = robot.move_robot(
-            Direction::Up {
+            &Direction::Up {
                 steps: MAX_UP_STPES,
             },
             None,
@@ -139,7 +145,7 @@ mod tests {
     fn move_robot_toofar() {
         let mut robot = Robot::new("Rusty");
         let result = robot.move_robot(
-            Direction::Up {
+            &Direction::Up {
                 steps: MAX_UP_STPES + 1,
             },
             None,
