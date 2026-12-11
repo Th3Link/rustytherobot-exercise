@@ -1,3 +1,5 @@
+use clap::Parser;
+use rustytherobot::cli::Cli;
 use rustytherobot::run::run;
 use tracing_subscriber::EnvFilter;
 
@@ -6,5 +8,6 @@ fn main() {
     tracing_subscriber::fmt().with_env_filter(filter).init();
 
     tracing::info!("rusty the robot main has started");
-    run();
+    let cli = Cli::parse();
+    run(cli);
 }

@@ -1,3 +1,4 @@
+use crate::direction::Direction;
 use std::fmt::Display;
 
 const MAX_UP_STPES: i32 = 3;
@@ -7,14 +8,6 @@ const MAX_BATTERY_LEVEL: i32 = 200;
 pub enum MovementError {
     TooFar,
     WouldCollide,
-}
-
-#[derive(PartialEq)]
-pub enum Direction {
-    Up(i32),
-    Down,
-    Left,
-    Right,
 }
 
 pub trait Movable {
@@ -27,7 +20,6 @@ pub trait Movable {
 
 #[derive(Debug)]
 pub struct Robot {
-    id: i32,
     name: String,
     position: (i32, i32),
     battery_level: i32,
@@ -43,12 +35,12 @@ impl Movable for Robot {
             self.would_collide(&direction, other_robot)?;
         }
         match direction {
-            Direction::Up(step) => {
-                if step > MAX_UP_STPES {
+            Direction::Up { steps } => {
+                if steps > MAX_UP_STPES {
                     return Err(MovementError::TooFar);
                 }
-                self.position.1 += step;
-                self.battery_level -= step;
+                self.position.1 += steps;
+                self.battery_level -= steps;
             }
             Direction::Down => {
                 self.position.1 -= 1;
@@ -71,16 +63,15 @@ impl Display for Robot {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "Hi my id is {} and my name is {}, I am on ({}/{}). My battery level is at {} on aarch64",
-            self.id, self.name, self.position.0, self.position.1, self.battery_level
+            "Hi  my name is {}, I am on ({}/{}). My battery level is at {} on aarch64",
+            self.name, self.position.0, self.position.1, self.battery_level
         )
     }
 }
 
 impl Robot {
-    pub fn new(id: i32, name: &str) -> Self {
+    pub fn new(name: &str) -> Self {
         Self {
-            id,
             name: String::from(name),
             position: (0, 0),
             battery_level: MAX_BATTERY_LEVEL,
@@ -104,8 +95,8 @@ impl Robot {
         let mut position = self.position;
 
         match direction {
-            Direction::Up(step) => {
-                position.1 += step;
+            Direction::Up { steps } => {
+                position.1 += steps;
             }
             Direction::Down => {
                 position.1 -= 1;
@@ -132,8 +123,13 @@ mod tests {
 
     #[test]
     fn move_robot() {
-        let mut robot = Robot::new(16, &String::from("Rusty"));
-        let result = robot.move_robot(Direction::Up(MAX_UP_STPES), None);
+        let mut robot = Robot::new(&String::from("Rusty"));
+        let result = robot.move_robot(
+            Direction::Up {
+                steps: MAX_UP_STPES,
+            },
+            None,
+        );
         assert!(result.is_ok());
         assert_eq!(robot.position.0, 0);
         assert_eq!(robot.position.1, 3);
@@ -141,8 +137,13 @@ mod tests {
 
     #[test]
     fn move_robot_toofar() {
-        let mut robot = Robot::new(16, "Rusty");
-        let result = robot.move_robot(Direction::Up(MAX_UP_STPES + 1), None);
+        let mut robot = Robot::new("Rusty");
+        let result = robot.move_robot(
+            Direction::Up {
+                steps: MAX_UP_STPES + 1,
+            },
+            None,
+        );
         assert_eq!(result, Err(MovementError::TooFar));
         assert_eq!(robot.position.0, 0);
         assert_eq!(robot.position.1, 0);

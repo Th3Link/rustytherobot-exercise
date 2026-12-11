@@ -1,0 +1,25 @@
+use crate::direction::Direction;
+use clap::{Parser, Subcommand};
+
+#[derive(Parser)]
+#[command(version)]
+pub struct Cli {
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Subcommand)]
+pub enum Command {
+    Create {
+        name: String,
+    },
+    Rename {
+        name: String,
+        new_name: String,
+    },
+    Move {
+        name: String,
+        #[command(subcommand)]
+        direction: Direction,
+    },
+}
