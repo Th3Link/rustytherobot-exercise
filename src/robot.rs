@@ -84,6 +84,10 @@ impl Robot {
         &self.name
     }
 
+    pub fn position(&self) -> (i32, i32) {
+        self.position
+    }
+
     pub fn rename(&mut self, new_name: &str) {
         tracing::info!(robot = self.name, new_name = new_name, "renamed robot");
         self.name = String::from(new_name);

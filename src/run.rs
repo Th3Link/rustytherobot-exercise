@@ -1,13 +1,27 @@
 use crate::cli::{Cli, Command};
-use crate::direction::Direction;
+use crate::config::Config;
 use crate::robot::{Movable, Robot};
 use tracing::{info, warn};
 
 pub fn run(cli: Cli) {
-    let path = "/home/marc/rustytherobot.json";
+    let project_dirs = directories::ProjectDirs::from("dev", "luehr", "rustytherobot")
+        .expect("cannot create project_dirs");
+    let data_dir = project_dirs.data_dir();
+    let config_dir = project_dirs.config_dir();
 
-    let mut robot: Option<Robot> = std::fs::read_to_string(path)
-        .inspect_err(|e| warn!(error = %e, path = path, "Cannot load robot from file"))
+    std::fs::create_dir_all(data_dir).expect("could not create data_dir");
+    std::fs::create_dir_all(config_dir).expect("could not create data_dir");
+
+    let config_path = config_dir.join("config.toml");
+    let config_data = std::fs::read_to_string(&config_path)
+        .inspect_err(|e| warn!(error = %e, "could not read config file"))
+        .unwrap_or_default();
+    let config: Config = toml::from_str(&config_data).unwrap_or_default();
+
+    let path = data_dir.join("rustytherobot.json");
+
+    let mut robot: Option<Robot> = std::fs::read_to_string(&path)
+        .inspect_err(|e| warn!(error = %e, path = ?path, "Cannot load robot from file"))
         .ok()
         .and_then(|data| {
             serde_json::from_str(&data)
@@ -45,6 +59,11 @@ pub fn run(cli: Cli) {
                         .move_robot(&direction, None)
                         .inspect_err(|e| warn!(error = ?e, "Cannot move robot"))
                         .ok();
+                    if robot.position().0 > config.world_size_x
+                        || robot.position().1 > config.world_size_y
+                    {
+                        panic!("robot is out of the world")
+                    }
                 }
                 Some(_) => {
                     warn!("Robot name does not match");
@@ -53,6 +72,7 @@ pub fn run(cli: Cli) {
                     warn!("There is no robot");
                 }
             }
+
             info!(name = name, direction = ?direction, "called move command");
         }
         Command::Info => match robot.as_ref() {
