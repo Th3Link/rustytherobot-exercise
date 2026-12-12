@@ -1,14 +1,35 @@
 use crate::cli::{Cli, Command};
-use crate::direction::Direction;
+use crate::config::Config;
 use crate::robot::{Movable, Robot};
-use tracing::{info, warn};
+use tracing::{error, info, warn};
 
 pub fn run(cli: Cli) {
-    let path = "/home/marc/rustytherobot.json";
+    let project_dir = directories::ProjectDirs::from("dev", "luehr", "rustytherobot");
+    let state_json = project_dir
+        .as_ref()
+        .map(|p| p.data_dir().join("rustytherobot.json"));
+    let config_toml = project_dir.map(|p| p.cache_dir().join("config.toml"));
 
-    let mut robot: Option<Robot> = std::fs::read_to_string(path)
-        .inspect_err(|e| warn!(error = %e, path = path, "Cannot load robot from file"))
-        .ok()
+    let data = config_toml.and_then(|path| {
+        std::fs::read_to_string(&path)
+            .inspect_err(|e| error!(error = %e, path = ?path, "Cannot load config from file"))
+            .ok()
+    });
+    let config: Config = data
+        .and_then(|data| {
+            toml::from_str(&data)
+                .inspect_err(|e| warn!(error = %e, "Cannot deserialize config"))
+                .ok()
+        })
+        .unwrap_or_default();
+
+    let mut robot: Option<Robot> = state_json
+        .as_ref()
+        .and_then(|path| {
+            std::fs::read_to_string(path)
+                .inspect_err(|e| warn!(error = %e, path = ?path, "Cannot load robot from file"))
+                .ok()
+        })
         .and_then(|data| {
             serde_json::from_str(&data)
                 .inspect_err(|e| warn!(error = %e, "Cannot deserialize robot"))
@@ -62,12 +83,14 @@ pub fn run(cli: Cli) {
     }
 
     if let Some(robot) = robot {
-        serde_json::to_string_pretty(&robot)
-            .inspect_err(|e| warn!(error = %e, "Cannot serialize robot"))
-            .ok()
-            .map(|data| {
-                std::fs::write(path, data)
-                    .inspect_err(|e| warn!(error = %e, "Cannot write to json file"))
-            });
+        state_json.and_then(|path| {
+            serde_json::to_string_pretty(&robot)
+                .inspect_err(|e| warn!(error = %e, "Cannot serialize robot"))
+                .ok()
+                .map(|data| {
+                    std::fs::write(path, data)
+                        .inspect_err(|e| warn!(error = %e, "Cannot write to json file"))
+                })
+        });
     }
 }
