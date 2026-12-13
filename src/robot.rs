@@ -1,10 +1,20 @@
-use serde::{Deserialize, Serialize};
-
 use crate::direction::Direction;
+use serde::{Deserialize, Serialize};
 use std::fmt::Display;
+use thiserror::Error;
 
 const MAX_UP_STPES: i32 = 3;
 const MAX_BATTERY_LEVEL: i32 = 200;
+
+#[derive(Debug, Error)]
+pub enum RobotLoadError {
+    #[error("could not work out project dirs")]
+    ProjectDirs,
+    #[error("cound not create directory")]
+    Io(#[from] std::io::Error),
+    #[error("json invalid")]
+    Json(#[from] serde_json::Error),
+}
 
 #[derive(Debug, PartialEq)]
 pub enum MovementError {
@@ -78,6 +88,31 @@ impl Robot {
             position: (0, 0),
             battery_level: MAX_BATTERY_LEVEL,
         }
+    }
+
+    pub fn load() -> Result<Self, RobotLoadError> {
+        let project_dirs = directories::ProjectDirs::from("dev", "luehr", "rustytherobot")
+            .ok_or(RobotLoadError::ProjectDirs)?;
+        let data_dir = project_dirs.data_dir();
+
+        std::fs::create_dir_all(data_dir)?;
+
+        let path = data_dir.join("rustytherobot.json");
+        let data = std::fs::read_to_string(&path)?;
+        Ok(serde_json::from_str(&data)?)
+    }
+
+    pub fn store(&self) -> anyhow::Result<()> {
+        let project_dirs = directories::ProjectDirs::from("dev", "luehr", "rustytherobot")
+            .ok_or(RobotLoadError::ProjectDirs)?;
+        let data_dir = project_dirs.data_dir();
+
+        std::fs::create_dir_all(data_dir)?;
+
+        let path = data_dir.join("rustytherobot.json");
+        let data = serde_json::to_string_pretty(self)?;
+        std::fs::write(path, data)?;
+        Ok(())
     }
 
     pub fn name(&self) -> &str {

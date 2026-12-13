@@ -4,30 +4,12 @@ use crate::robot::{Movable, Robot};
 use tracing::{info, warn};
 
 pub fn run(cli: Cli) {
-    let project_dirs = directories::ProjectDirs::from("dev", "luehr", "rustytherobot")
-        .expect("cannot create project_dirs");
-    let data_dir = project_dirs.data_dir();
-    let config_dir = project_dirs.config_dir();
-
-    std::fs::create_dir_all(data_dir).expect("could not create data_dir");
-    std::fs::create_dir_all(config_dir).expect("could not create data_dir");
-
-    let config_path = config_dir.join("config.toml");
-    let config_data = std::fs::read_to_string(&config_path)
-        .inspect_err(|e| warn!(error = %e, "could not read config file"))
+    let config = Config::load()
+        .inspect_err(|e| warn!(error = %e, "could not load config"))
         .unwrap_or_default();
-    let config: Config = toml::from_str(&config_data).unwrap_or_default();
-
-    let path = data_dir.join("rustytherobot.json");
-
-    let mut robot: Option<Robot> = std::fs::read_to_string(&path)
-        .inspect_err(|e| warn!(error = %e, path = ?path, "Cannot load robot from file"))
-        .ok()
-        .and_then(|data| {
-            serde_json::from_str(&data)
-                .inspect_err(|e| warn!(error = %e, "Cannot deserialize robot"))
-                .ok()
-        });
+    let mut robot = Robot::load()
+        .inspect_err(|e| warn!(error = %e, "could not load robot"))
+        .ok();
 
     match cli.command {
         Command::Create { name } => {
@@ -82,12 +64,9 @@ pub fn run(cli: Cli) {
     }
 
     if let Some(robot) = robot {
-        serde_json::to_string_pretty(&robot)
-            .inspect_err(|e| warn!(error = %e, "Cannot serialize robot"))
-            .ok()
-            .map(|data| {
-                std::fs::write(path, data)
-                    .inspect_err(|e| warn!(error = %e, "Cannot write to json file"))
-            });
+        robot
+            .store()
+            .inspect_err(|e| warn!(error = %e, "could not store robot"))
+            .ok();
     }
 }
