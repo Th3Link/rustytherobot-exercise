@@ -1,3 +1,4 @@
+mod battery;
 pub mod cli;
 mod config;
 mod direction;
