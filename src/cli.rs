@@ -13,6 +13,9 @@ pub enum Command {
     Create {
         name: String,
     },
+    Delete {
+        name: String,
+    },
     Rename {
         name: String,
         new_name: String,

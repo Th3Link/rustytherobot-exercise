@@ -1,72 +1,44 @@
 use crate::cli::{Cli, Command};
 use crate::config::Config;
-use crate::robot::{Movable, Robot};
+use crate::world::World;
 use tracing::{info, warn};
 
-pub fn run(cli: Cli) {
+pub fn run(cli: Cli) -> anyhow::Result<()> {
     let config = Config::load()
         .inspect_err(|e| warn!(error = %e, "could not load config"))
         .unwrap_or_default();
-    let mut robot = Robot::load()
+    let mut world = World::load()
         .inspect_err(|e| warn!(error = %e, "could not load robot"))
-        .ok();
+        .unwrap_or(World::new(config));
 
     match cli.command {
         Command::Create { name } => {
             info!(name = name, "called create command");
-            if robot.is_none() {
-                robot.replace(Robot::new(&name));
-            } else {
-                warn!("We are currently limited to one robot and that already exist");
-            }
+            world.create_robot(&name)?;
+            info!(world = %world);
+        }
+        Command::Delete { name } => {
+            info!(name = name, "called create command");
+            world.delete_robot(&name);
+            info!(world = %world);
         }
         Command::Rename { name, new_name } => {
             info!(name = name, new_name = new_name, "called rename command");
-            match robot.as_mut() {
-                Some(robot) if robot.name() == name => {
-                    robot.rename(&new_name);
-                }
-                Some(_) => {
-                    warn!("Robot name does not match");
-                }
-                None => {
-                    warn!("THere is no robot");
-                }
-            }
+            info!(world = %world);
         }
         Command::Move { name, direction } => {
-            match robot.as_mut() {
-                Some(robot) if robot.name() == name => {
-                    robot
-                        .move_robot(&direction, None)
-                        .inspect_err(|e| warn!(error = ?e, "Cannot move robot"))
-                        .ok();
-                    if robot.position().0 > config.world_size_x
-                        || robot.position().1 > config.world_size_y
-                    {
-                        panic!("robot is out of the world")
-                    }
-                }
-                Some(_) => {
-                    warn!("Robot name does not match");
-                }
-                None => {
-                    warn!("There is no robot");
-                }
-            }
-
             info!(name = name, direction = ?direction, "called move command");
+            world.move_robot(&name, &direction)?;
+            info!(world = %world);
         }
-        Command::Info => match robot.as_ref() {
-            Some(robot) => info!(robot = %robot),
-            None => info!("There is no robot"),
-        },
+        Command::Info => {
+            info!(world = %world);
+        }
     }
 
-    if let Some(robot) = robot {
-        robot
-            .store()
-            .inspect_err(|e| warn!(error = %e, "could not store robot"))
-            .ok();
-    }
+    world
+        .store()
+        .inspect_err(|e| warn!(error = %e, "could not store world"))
+        .ok();
+    Ok(())
 }
