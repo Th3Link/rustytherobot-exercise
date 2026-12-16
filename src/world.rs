@@ -1,9 +1,13 @@
-mod wall;
+mod tile;
 
+use std::collections::HashMap;
 use std::fmt::Display;
 
-pub use wall::Wall;
+use rand::{rng, seq::SliceRandom};
 
+pub use tile::Tile;
+
+use crate::position::Position;
 use crate::robot::{Movable, Robot};
 use crate::{config::Config, direction::Direction};
 use serde::{Deserialize, Serialize};
@@ -16,7 +20,7 @@ pub enum Error {
     #[error("cound not create directory")]
     Io(#[from] std::io::Error),
     #[error("json invalid")]
-    Json(#[from] serde_json::Error),
+    Ron(#[from] ron::de::SpannedError),
     #[error("robot already exists")]
     RobotAleadyExists,
     #[error("robot {name} does not exists")]
@@ -28,6 +32,8 @@ pub enum Error {
 #[derive(Debug, Deserialize, Serialize, Default)]
 pub struct World {
     robots: Vec<Robot>,
+    tiles: HashMap<Position, Tile>,
+    config: Config,
 }
 
 impl Display for World {
@@ -35,13 +41,78 @@ impl Display for World {
         for robot in &self.robots {
             writeln!(f, "{robot}")?;
         }
+        writeln!(f)?;
+        for x in 0..self.config.world_size_x {
+            for y in 0..self.config.world_size_y {
+                match self.tiles.get(&Position { x, y }) {
+                    Some(Tile::Wall) => write!(f, "W ")?,
+                    Some(Tile::Chargepad) => write!(f, "C ")?,
+                    _ => write!(f, "  ")?,
+                }
+            }
+            writeln!(f)?;
+        }
+
         Ok(())
     }
 }
 
 impl World {
-    pub fn new(_config: Config) -> Self {
-        Self::default()
+    pub fn new(config: Config) -> Self {
+        let mut world = Self {
+            config,
+            ..Self::default()
+        };
+
+        for x in 0..world.config.world_size_x {
+            world.tiles.insert(Position { x, y: 0 }, Tile::Wall);
+            world.tiles.insert(
+                Position {
+                    x,
+                    y: world.config.world_size_y - 1,
+                },
+                Tile::Wall,
+            );
+        }
+
+        for y in 0..world.config.world_size_y {
+            world.tiles.insert(Position { x: 0, y }, Tile::Wall);
+            world.tiles.insert(
+                Position {
+                    x: world.config.world_size_x - 1,
+                    y,
+                },
+                Tile::Wall,
+            );
+        }
+
+        let inner_tiles =
+            ((world.config.world_size_x - 2) * (world.config.world_size_y - 2)) as usize;
+        let wall_count = (inner_tiles as f64 * world.config.wall_ratio).round() as usize;
+        let chargepad_count = (inner_tiles as f64 * world.config.chargepad_ratio).round() as usize;
+
+        let mut random_tiles = Vec::with_capacity(inner_tiles);
+        for x in 0..world.config.world_size_x {
+            for y in 0..world.config.world_size_y {
+                random_tiles.push(Position { x, y });
+            }
+        }
+        let rng = &mut rng();
+        random_tiles.shuffle(rng);
+
+        for _ in 0..wall_count {
+            random_tiles
+                .pop()
+                .and_then(|wall_position| world.tiles.insert(wall_position, Tile::Wall));
+        }
+
+        for _ in 0..chargepad_count {
+            random_tiles
+                .pop()
+                .and_then(|wall_position| world.tiles.insert(wall_position, Tile::Chargepad));
+        }
+
+        world
     }
 
     pub fn load() -> Result<Self, Error> {
@@ -51,9 +122,9 @@ impl World {
 
         std::fs::create_dir_all(data_dir)?;
 
-        let path = data_dir.join("rustytherobot.json");
+        let path = data_dir.join("rustytherobot.ron");
         let data = std::fs::read_to_string(&path)?;
-        Ok(serde_json::from_str(&data)?)
+        Ok(ron::from_str(&data)?)
     }
 
     pub fn store(&self) -> anyhow::Result<()> {
@@ -63,8 +134,8 @@ impl World {
 
         std::fs::create_dir_all(data_dir)?;
 
-        let path = data_dir.join("rustytherobot.json");
-        let data = serde_json::to_string_pretty(self)?;
+        let path = data_dir.join("rustytherobot.ron");
+        let data = ron::to_string(self)?;
         std::fs::write(path, data)?;
         Ok(())
     }

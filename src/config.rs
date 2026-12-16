@@ -1,4 +1,4 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -11,11 +11,13 @@ pub enum ConfigLoadError {
     Toml(#[from] toml::de::Error),
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize, Debug, Clone)]
 #[serde(default)]
 pub struct Config {
     pub world_size_x: i32,
     pub world_size_y: i32,
+    pub wall_ratio: f64,
+    pub chargepad_ratio: f64,
 }
 
 impl Default for Config {
@@ -23,6 +25,8 @@ impl Default for Config {
         Self {
             world_size_x: 13,
             world_size_y: 13,
+            wall_ratio: 0.16,
+            chargepad_ratio: 0.08,
         }
     }
 }

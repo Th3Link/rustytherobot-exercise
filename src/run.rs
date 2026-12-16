@@ -9,33 +9,31 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
         .unwrap_or_default();
     let mut world = World::load()
         .inspect_err(|e| warn!(error = %e, "could not load robot"))
-        .unwrap_or(World::new(config));
+        .unwrap_or(World::new(config.clone()));
 
     match cli.command {
+        Command::New => {
+            world = World::new(config);
+            info!("created new world");
+        }
         Command::Create { name } => {
             info!(name = name, "called create command");
             world.create_robot(&name)?;
-            info!(world = %world);
         }
         Command::Delete { name } => {
             info!(name = name, "called create command");
             world.delete_robot(&name);
-            info!(world = %world);
         }
         Command::Rename { name, new_name } => {
             info!(name = name, new_name = new_name, "called rename command");
-            info!(world = %world);
         }
         Command::Move { name, direction } => {
             info!(name = name, direction = ?direction, "called move command");
             world.move_robot(&name, &direction)?;
-            info!(world = %world);
         }
-        Command::Info => {
-            info!(world = %world);
-        }
+        Command::Info => {}
     }
-
+    info!(world = %world);
     world
         .store()
         .inspect_err(|e| warn!(error = %e, "could not store world"))
