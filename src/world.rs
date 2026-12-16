@@ -3,6 +3,7 @@ mod tile;
 use std::collections::HashMap;
 use std::fmt::Display;
 
+use rand::random;
 use rand::{rng, seq::SliceRandom};
 
 pub use tile::Tile;
@@ -64,52 +65,35 @@ impl World {
             ..Self::default()
         };
 
-        for x in 0..world.config.world_size_x {
-            world.tiles.insert(Position { x, y: 0 }, Tile::Wall);
-            world.tiles.insert(
-                Position {
-                    x,
-                    y: world.config.world_size_y - 1,
-                },
-                Tile::Wall,
-            );
-        }
+        let width = world.config.world_size_x;
+        let height = world.config.world_size_y;
+        let horizontal =
+            (0..width).flat_map(|x| [Position { x, y: 0 }, Position { x, y: height - 1 }]);
+        let vertical =
+            (1..height - 1).flat_map(|y| [Position { x: 0, y }, Position { x: width - 1, y }]);
 
-        for y in 0..world.config.world_size_y {
-            world.tiles.insert(Position { x: 0, y }, Tile::Wall);
-            world.tiles.insert(
-                Position {
-                    x: world.config.world_size_x - 1,
-                    y,
-                },
-                Tile::Wall,
-            );
-        }
+        world
+            .tiles
+            .extend(horizontal.chain(vertical).map(|pos| (pos, Tile::Wall)));
 
         let inner_tiles =
             ((world.config.world_size_x - 2) * (world.config.world_size_y - 2)) as usize;
         let wall_count = (inner_tiles as f64 * world.config.wall_ratio).round() as usize;
         let chargepad_count = (inner_tiles as f64 * world.config.chargepad_ratio).round() as usize;
 
-        let mut random_tiles = Vec::with_capacity(inner_tiles);
-        for x in 0..world.config.world_size_x {
-            for y in 0..world.config.world_size_y {
-                random_tiles.push(Position { x, y });
-            }
-        }
+        let mut random_tiles: Vec<_> = (0..width)
+            .flat_map(|x| (0..height).map(move |y| Position { x, y }))
+            .collect();
+
         let rng = &mut rng();
         random_tiles.shuffle(rng);
 
-        for _ in 0..wall_count {
-            random_tiles
-                .pop()
-                .and_then(|wall_position| world.tiles.insert(wall_position, Tile::Wall));
-        }
-
-        for _ in 0..chargepad_count {
-            random_tiles
-                .pop()
-                .and_then(|wall_position| world.tiles.insert(wall_position, Tile::Chargepad));
+        for (tile, count) in [(Tile::Wall, wall_count), (Tile::Chargepad, chargepad_count)] {
+            world.tiles.extend(
+                (0..count)
+                    .map_while(|_| random_tiles.pop())
+                    .map(|pos| (pos, tile.clone())),
+            );
         }
 
         world
@@ -153,21 +137,11 @@ impl World {
     }
 
     fn find_robot(&self, name: &str) -> Option<&Robot> {
-        for robot in &self.robots {
-            if robot.name() == name {
-                return Some(robot);
-            }
-        }
-        None
+        self.robots.iter().find(|robot| robot.name() == name)
     }
 
     fn find_robot_mut(&mut self, name: &str) -> Option<&mut Robot> {
-        for robot in &mut self.robots {
-            if robot.name() == name {
-                return Some(robot);
-            }
-        }
-        None
+        self.robots.iter_mut().find(|robot| robot.name() == name)
     }
 
     pub fn move_robot(&mut self, name: &str, direction: &Direction) -> Result<(), Error> {
