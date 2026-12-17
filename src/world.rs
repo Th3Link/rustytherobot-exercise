@@ -1,18 +1,14 @@
 mod tile;
 
-use std::collections::HashMap;
-use std::fmt::Display;
-
-use rand::random;
-use rand::{rng, seq::SliceRandom};
-
-pub use tile::Tile;
-
-use crate::position::Position;
+use crate::position::{self, Position};
 use crate::robot::{Movable, Robot};
 use crate::{config::Config, direction::Direction};
+use rand::{rng, seq::SliceRandom};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::fmt::Display;
 use thiserror::Error;
+use tile::Tile;
 
 #[derive(Debug, Error)]
 pub enum Error {
@@ -24,10 +20,12 @@ pub enum Error {
     Ron(#[from] ron::de::SpannedError),
     #[error("robot already exists")]
     RobotAleadyExists,
-    #[error("robot {name} does not exists")]
-    RobotNotExisting { name: String },
+    #[error("robot {0} does not exists")]
+    RobotNotExisting(String),
     #[error("cannot move robot")]
     MovementError(#[from] crate::robot::MovementError),
+    #[error("cannot move tile is occupied")]
+    TileOccupied,
 }
 
 #[derive(Debug, Deserialize, Serialize, Default)]
@@ -43,11 +41,18 @@ impl Display for World {
             writeln!(f, "{robot}")?;
         }
         writeln!(f)?;
-        for x in 0..self.config.world_size_x {
-            for y in 0..self.config.world_size_y {
-                match self.tiles.get(&Position { x, y }) {
-                    Some(Tile::Wall) => write!(f, "W ")?,
-                    Some(Tile::Chargepad) => write!(f, "C ")?,
+        for y in (0..self.config.world_size_y).rev() {
+            for x in 0..self.config.world_size_x {
+                let position = Position { x, y };
+                let tile = self.tiles.get(&position);
+                let robot = self
+                    .robots
+                    .iter()
+                    .find(|robot| robot.position() == position);
+                match (tile, robot) {
+                    (_, Some(_)) => write!(f, "R ")?,
+                    (Some(Tile::Wall), _) => write!(f, "W ")?,
+                    (Some(Tile::Chargepad), _) => write!(f, "C ")?,
                     _ => write!(f, "  ")?,
                 }
             }
@@ -81,8 +86,8 @@ impl World {
         let wall_count = (inner_tiles as f64 * world.config.wall_ratio).round() as usize;
         let chargepad_count = (inner_tiles as f64 * world.config.chargepad_ratio).round() as usize;
 
-        let mut random_tiles: Vec<_> = (0..width)
-            .flat_map(|x| (0..height).map(move |y| Position { x, y }))
+        let mut random_tiles: Vec<_> = (1..width - 1)
+            .flat_map(|x| (1..height - 1).map(move |y| Position { x, y }))
             .collect();
 
         let rng = &mut rng();
@@ -128,7 +133,13 @@ impl World {
         if self.find_robot(name).is_some() {
             return Err(Error::RobotAleadyExists);
         }
-        self.robots.push(Robot::new(name));
+        self.robots.push(Robot::new(
+            name,
+            &Position {
+                x: self.config.world_size_x / 2,
+                y: self.config.world_size_y / 2,
+            },
+        ));
         Ok(())
     }
 
@@ -145,10 +156,46 @@ impl World {
     }
 
     pub fn move_robot(&mut self, name: &str, direction: &Direction) -> Result<(), Error> {
-        let robot = self.find_robot_mut(name).ok_or(Error::RobotNotExisting {
-            name: String::from(name),
-        })?;
+        // check for collisions
+        // 1. find robot with name
+        // 2. get paths
+        // 3. check for collisions
+        // 4. return error
+        self.find_robot(name)
+            .ok_or_else(|| Error::RobotNotExisting(String::from(name)))?
+            .path(direction)
+            .iter()
+            .all(|position| !self.is_wall(position) && !self.is_occupied_by_robot(position))
+            .then_some(())
+            .ok_or(Error::TileOccupied)?;
+
+        let robot = self
+            .find_robot_mut(name)
+            .ok_or_else(|| Error::RobotNotExisting(String::from(name)))?;
         robot.move_robot(direction)?;
+        let position = robot.position();
+
+        // check for chargepads
+        if self.is_near_chargepad(&position) {
+            self.find_robot_mut(name)
+                .ok_or_else(|| Error::RobotNotExisting(String::from(name)))?
+                .charge();
+        }
         Ok(())
+    }
+    fn is_wall(&self, position: &Position) -> bool {
+        self.tiles
+            .get(position)
+            .is_some_and(|tile| *tile == Tile::Wall)
+    }
+    fn is_occupied_by_robot(&self, position: &Position) -> bool {
+        self.robots
+            .iter()
+            .any(|robot| robot.position() == *position)
+    }
+    fn is_near_chargepad(&self, position: &Position) -> bool {
+        self.tiles
+            .iter()
+            .any(|(p, tile)| *tile == Tile::Chargepad && position.distance(p) <= 1)
     }
 }

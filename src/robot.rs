@@ -1,4 +1,4 @@
-use crate::direction::Direction;
+use crate::{direction::Direction, position::Position};
 use serde::{Deserialize, Serialize};
 use std::fmt::Display;
 use thiserror::Error;
@@ -10,6 +10,8 @@ const MAX_BATTERY_LEVEL: i32 = 200;
 pub enum MovementError {
     #[error("Robot cannot move that far")]
     TooFar,
+    #[error("Robot tired... Battery empty")]
+    BatteryEmpty,
 }
 
 pub trait Movable {
@@ -19,30 +21,34 @@ pub trait Movable {
 #[derive(Debug, Deserialize, Serialize)]
 pub struct Robot {
     name: String,
-    position: (i32, i32),
+    position: Position,
     battery_level: i32,
 }
 
 impl Movable for Robot {
     fn move_robot(&mut self, direction: &Direction) -> Result<(), MovementError> {
-        match *direction {
+        if self.battery_level <= 0 {
+            return Err(MovementError::BatteryEmpty);
+        }
+
+        match direction {
             Direction::Up { steps } => {
-                if steps > MAX_UP_STPES {
+                if *steps > MAX_UP_STPES {
                     return Err(MovementError::TooFar);
                 }
-                self.position.1 += steps;
+                self.position.y += steps;
                 self.battery_level -= steps;
             }
             Direction::Down => {
-                self.position.1 -= 1;
+                self.position.y -= 1;
                 self.battery_level -= 1;
             }
             Direction::Left => {
-                self.position.0 -= 1;
+                self.position.x -= 1;
                 self.battery_level -= 1;
             }
             Direction::Right => {
-                self.position.0 += 1;
+                self.position.x += 1;
                 self.battery_level -= 1;
             }
         }
@@ -55,16 +61,16 @@ impl Display for Robot {
         write!(
             f,
             "Hi  my name is {}, I am on ({}/{}). My battery level is at {} on aarch64",
-            self.name, self.position.0, self.position.1, self.battery_level
+            self.name, self.position.x, self.position.y, self.battery_level
         )
     }
 }
 
 impl Robot {
-    pub fn new(name: &str) -> Self {
+    pub fn new(name: &str, position: &Position) -> Self {
         Self {
             name: String::from(name),
-            position: (0, 0),
+            position: *position,
             battery_level: MAX_BATTERY_LEVEL,
         }
     }
@@ -73,7 +79,7 @@ impl Robot {
         &self.name
     }
 
-    pub fn position(&self) -> (i32, i32) {
+    pub fn position(&self) -> Position {
         self.position
     }
 
@@ -85,6 +91,29 @@ impl Robot {
     pub fn charge(&mut self) {
         self.battery_level = MAX_BATTERY_LEVEL;
     }
+
+    pub fn path(&self, direction: &Direction) -> Vec<Position> {
+        match direction {
+            Direction::Up { steps } => (1..=*steps)
+                .map(|step| Position {
+                    x: self.position.x,
+                    y: self.position.y + step,
+                })
+                .collect(),
+            Direction::Down => vec![Position {
+                x: self.position.x,
+                y: self.position.y - 1,
+            }],
+            Direction::Left => vec![Position {
+                x: self.position.x - 1,
+                y: self.position.y,
+            }],
+            Direction::Right => vec![Position {
+                x: self.position.x + 1,
+                y: self.position.y,
+            }],
+        }
+    }
 }
 
 #[cfg(test)]
@@ -93,23 +122,23 @@ mod tests {
 
     #[test]
     fn move_robot() {
-        let mut robot = Robot::new(&String::from("Rusty"));
+        let mut robot = Robot::new(&String::from("Rusty"), &Position::default());
         let result = robot.move_robot(&Direction::Up {
             steps: MAX_UP_STPES,
         });
         assert!(result.is_ok());
-        assert_eq!(robot.position.0, 0);
-        assert_eq!(robot.position.1, 3);
+        assert_eq!(robot.position.x, 0);
+        assert_eq!(robot.position.y, 3);
     }
 
     #[test]
     fn move_robot_toofar() {
-        let mut robot = Robot::new("Rusty");
+        let mut robot = Robot::new("Rusty", &Position::default());
         let result = robot.move_robot(&Direction::Up {
             steps: MAX_UP_STPES + 1,
         });
         assert_eq!(result, Err(MovementError::TooFar));
-        assert_eq!(robot.position.0, 0);
-        assert_eq!(robot.position.1, 0);
+        assert_eq!(robot.position.x, 0);
+        assert_eq!(robot.position.y, 0);
     }
 }
