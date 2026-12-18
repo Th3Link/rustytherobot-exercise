@@ -6,7 +6,7 @@ use thiserror::Error;
 const MAX_UP_STPES: i32 = 3;
 const MAX_BATTERY_LEVEL: i32 = 200;
 
-#[derive(Debug, PartialEq, Error)]
+#[derive(Debug, Error)]
 pub enum MovementError {
     #[error("Robot cannot move that far")]
     TooFar,
@@ -118,6 +118,8 @@ impl Robot {
 
 #[cfg(test)]
 mod tests {
+    use crate::robot;
+
     use super::*;
 
     #[test]
@@ -137,8 +139,57 @@ mod tests {
         let result = robot.move_robot(&Direction::Up {
             steps: MAX_UP_STPES + 1,
         });
-        assert_eq!(result, Err(MovementError::TooFar));
+        assert!(matches!(result, Err(MovementError::TooFar)));
         assert_eq!(robot.position.x, 0);
         assert_eq!(robot.position.y, 0);
+    }
+
+    #[test]
+    fn path_multiple_up() {
+        const ROBOT_NAME: &str = "Rusty";
+        let robot = Robot::new(ROBOT_NAME, &Position::default());
+        assert_eq!(robot.name(), ROBOT_NAME);
+        let path = robot.path(&Direction::Up { steps: 4 });
+        assert_eq!(path.len(), 4);
+        assert_eq!(path.first(), Some(&Position { x: 0, y: 1 }));
+        assert_eq!(path.get(1), Some(&Position { x: 0, y: 2 }));
+        assert_eq!(path.get(2), Some(&Position { x: 0, y: 3 }));
+        assert_eq!(path.get(3), Some(&Position { x: 0, y: 4 }));
+    }
+
+    #[test]
+    fn path_multiple_down_left_right() {
+        const ROBOT_NAME: &str = "Rusty";
+        let robot = Robot::new(ROBOT_NAME, &Position::default());
+        let path = robot.path(&Direction::Down);
+        assert_eq!(path.len(), 1);
+        assert_eq!(path.first(), Some(&Position { x: 0, y: -1 }));
+
+        let path = robot.path(&Direction::Left);
+        assert_eq!(path.len(), 1);
+        assert_eq!(path.first(), Some(&Position { x: -1, y: 0 }));
+
+        let path = robot.path(&Direction::Right);
+        assert_eq!(path.len(), 1);
+        assert_eq!(path.first(), Some(&Position { x: 1, y: 0 }));
+    }
+
+    #[test]
+    fn move_robot_charge_battery_level() {
+        fn deplete_battery(robot: &mut Robot) {
+            for _ in 0..MAX_BATTERY_LEVEL {
+                assert!(robot.move_robot(&Direction::Down).is_ok())
+            }
+            assert!(matches!(
+                robot.move_robot(&Direction::Down),
+                Err(MovementError::BatteryEmpty)
+            ));
+        }
+        const ROBOT_NAME: &str = "Rusty";
+        let mut robot = Robot::new(ROBOT_NAME, &Position::default());
+
+        deplete_battery(&mut robot);
+        robot.charge();
+        deplete_battery(&mut robot);
     }
 }

@@ -199,3 +199,185 @@ impl World {
             .any(|(p, tile)| *tile == Tile::Chargepad && position.distance(p) <= 1)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn move_robot_no_obsacle() {
+        const ROBOT_NAME: &str = "TR1";
+        let mut world = World::default();
+        world
+            .robots
+            .push(Robot::new(ROBOT_NAME, &Position { x: 2, y: 2 }));
+
+        world.move_robot(ROBOT_NAME, &Direction::Down).unwrap();
+        assert_eq!(
+            world.find_robot(ROBOT_NAME).unwrap().position(),
+            Position { x: 2, y: 1 }
+        );
+
+        world.move_robot(ROBOT_NAME, &Direction::Left).unwrap();
+        assert_eq!(
+            world.find_robot(ROBOT_NAME).unwrap().position(),
+            Position { x: 1, y: 1 }
+        );
+
+        world
+            .move_robot(ROBOT_NAME, &Direction::Up { steps: 3 })
+            .unwrap();
+        assert_eq!(
+            world.find_robot(ROBOT_NAME).unwrap().position(),
+            Position { x: 1, y: 4 }
+        );
+
+        world.move_robot(ROBOT_NAME, &Direction::Right).unwrap();
+        assert_eq!(
+            world.find_robot(ROBOT_NAME).unwrap().position(),
+            Position { x: 2, y: 4 }
+        );
+    }
+
+    #[test]
+    fn move_robot_collision() {
+        const ROBOT_NAME: &str = "TR1";
+        let mut world = World::default();
+        world
+            .robots
+            .push(Robot::new(ROBOT_NAME, &Position { x: 2, y: 2 }));
+        world.tiles.insert(Position { x: 2, y: 4 }, Tile::Wall);
+
+        assert!(matches!(
+            world.move_robot(ROBOT_NAME, &Direction::Up { steps: 3 }),
+            Err(Error::TileOccupied)
+        ));
+
+        assert!(matches!(
+            world.move_robot(ROBOT_NAME, &Direction::Up { steps: 2 }),
+            Err(Error::TileOccupied)
+        ));
+
+        assert!(matches!(
+            world.move_robot(ROBOT_NAME, &Direction::Up { steps: 1 }),
+            Ok(())
+        ));
+    }
+
+    #[test]
+    fn move_robot_robot_collision() {
+        const ROBOT_NAME1: &str = "TR1";
+        const ROBOT_NAME2: &str = "TR2";
+        let mut world = World::default();
+        world
+            .robots
+            .push(Robot::new(ROBOT_NAME1, &Position { x: 2, y: 2 }));
+
+        world
+            .robots
+            .push(Robot::new(ROBOT_NAME2, &Position { x: 5, y: 2 }));
+
+        assert!(matches!(
+            world.move_robot(ROBOT_NAME1, &Direction::Right),
+            Ok(())
+        ));
+
+        assert!(matches!(
+            world.move_robot(ROBOT_NAME2, &Direction::Left),
+            Ok(())
+        ));
+
+        assert!(matches!(
+            world.move_robot(ROBOT_NAME1, &Direction::Right),
+            Err(Error::TileOccupied)
+        ));
+
+        assert!(matches!(
+            world.move_robot(ROBOT_NAME2, &Direction::Left),
+            Err(Error::TileOccupied)
+        ));
+    }
+
+    #[test]
+    // This test was not in the solution video, buts its straight forward from the other tests
+    fn move_robot_charging_test() {
+        const ROBOT_NAME1: &str = "TR1";
+        let mut world = World::default();
+        world
+            .robots
+            .push(Robot::new(ROBOT_NAME1, &Position { x: 2, y: 2 }));
+
+        for _ in 0..99 {
+            assert!(matches!(
+                world.move_robot(ROBOT_NAME1, &Direction::Right),
+                Ok(())
+            ));
+            assert!(matches!(
+                world.move_robot(ROBOT_NAME1, &Direction::Left),
+                Ok(())
+            ));
+        }
+
+        world.tiles.insert(Position { x: 4, y: 2 }, Tile::Chargepad);
+
+        assert!(matches!(
+            world.move_robot(ROBOT_NAME1, &Direction::Right),
+            Ok(())
+        )); // battery_level 1
+        assert!(matches!(
+            world.move_robot(ROBOT_NAME1, &Direction::Right),
+            Ok(())
+        )); // step 200 charging
+        assert!(matches!(
+            world.move_robot(ROBOT_NAME1, &Direction::Left),
+            Ok(())
+        )); // step 1 still charginng
+        assert!(matches!(
+            world.move_robot(ROBOT_NAME1, &Direction::Left),
+            Ok(())
+        )); // step 2
+
+        for _ in 0..99 {
+            assert!(matches!(
+                world.move_robot(ROBOT_NAME1, &Direction::Left),
+                Ok(())
+            ));
+            assert!(matches!(
+                world.move_robot(ROBOT_NAME1, &Direction::Right),
+                Ok(())
+            ));
+        }
+        assert!(matches!(
+            world.move_robot(ROBOT_NAME1, &Direction::Left),
+            Ok(())
+        ));
+        assert!(matches!(
+            world.move_robot(ROBOT_NAME1, &Direction::Up { steps: 1 }),
+            Err(Error::MovementError(_))
+        ));
+    }
+
+    #[test]
+    fn new_tiles() {
+        let config = Config::default();
+        let width = config.world_size_x;
+        let height = config.world_size_y;
+        let world = World::new(config);
+
+        for x in 0..width {
+            assert_eq!(*world.tiles.get(&Position { x, y: 0 }).unwrap(), Tile::Wall);
+            assert_eq!(
+                *world.tiles.get(&Position { x, y: height - 1 }).unwrap(),
+                Tile::Wall
+            );
+        }
+
+        for y in 0..height {
+            assert_eq!(*world.tiles.get(&Position { x: 0, y }).unwrap(), Tile::Wall);
+            assert_eq!(
+                *world.tiles.get(&Position { x: width - 1, y }).unwrap(),
+                Tile::Wall
+            );
+        }
+    }
+}

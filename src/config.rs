@@ -1,5 +1,9 @@
 use serde::{Deserialize, Serialize};
+use std::path::Path;
 use thiserror::Error;
+
+const DEFAULT_WALL_RATIO: f64 = 0.16;
+const DEFAULT_CHARGEPAD_RATIO: f64 = 0.08;
 
 #[derive(Debug, Error)]
 pub enum ConfigLoadError {
@@ -40,7 +44,67 @@ impl Config {
         std::fs::create_dir_all(config_dir)?;
 
         let config_path = config_dir.join("config.toml");
-        let config_data = std::fs::read_to_string(&config_path)?;
+        Self::load_from(config_path)
+    }
+    fn load_from(path: impl AsRef<Path>) -> Result<Self, ConfigLoadError> {
+        let config_data = std::fs::read_to_string(path)?;
         Ok(toml::from_str(&config_data)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn load_valid_config() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+
+        std::fs::write(
+            &path,
+            r#"
+            world_size_x = 30
+            world_size_y = 40
+            "#,
+        )
+        .unwrap();
+
+        let config = Config::load_from(path).unwrap();
+
+        assert_eq!(config.world_size_x, 30);
+        assert_eq!(config.world_size_y, 40);
+        assert_eq!(config.wall_ratio, DEFAULT_WALL_RATIO);
+        assert_eq!(config.chargepad_ratio, DEFAULT_CHARGEPAD_RATIO);
+    }
+
+    #[test]
+    fn load_missing_config() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+
+        assert!(matches!(
+            Config::load_from(path),
+            Err(ConfigLoadError::Io(_))
+        ));
+    }
+
+    #[test]
+    fn load_invalid_config() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+
+        std::fs::write(
+            &path,
+            r#"
+            invalid = [
+            "#,
+        )
+        .unwrap();
+
+        assert!(matches!(
+            Config::load_from(path),
+            Err(ConfigLoadError::Toml(_))
+        ));
     }
 }
