@@ -5,6 +5,8 @@ use thiserror::Error;
 
 const MAX_UP_STPES: i32 = 3;
 pub const MAX_BATTERY_LEVEL: u32 = 200;
+const MAX_HEALTH: u32 = 100;
+const REPAIR_ENERGY_COST: u32 = 30;
 
 #[derive(Debug, Error)]
 pub enum MovementError {
@@ -23,6 +25,7 @@ pub struct Robot {
     name: String,
     position: Position,
     battery_level: u32,
+    health: u32,
 }
 
 impl Movable for Robot {
@@ -60,8 +63,8 @@ impl Display for Robot {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "Hi  my name is {}, I am on ({}/{}). My battery level is at {} on aarch64",
-            self.name, self.position.x, self.position.y, self.battery_level
+            "Hi  my name is {}, I am on ({}/{}). My battery level is at {}. My health is at {}",
+            self.name, self.position.x, self.position.y, self.battery_level, self.health
         )
     }
 }
@@ -72,6 +75,7 @@ impl Robot {
             name: String::from(name),
             position: *position,
             battery_level: MAX_BATTERY_LEVEL,
+            health: MAX_HEALTH,
         }
     }
 
@@ -86,6 +90,11 @@ impl Robot {
     pub fn battery_level(&self) -> u32 {
         self.battery_level
     }
+
+    pub fn health(&self) -> u32 {
+        self.health
+    }
+
     pub fn rename(&mut self, new_name: &str) {
         tracing::info!(robot = self.name, new_name = new_name, "renamed robot");
         self.name = String::from(new_name);
@@ -99,6 +108,27 @@ impl Robot {
 
         self.battery_level = new as u32;
         new - old
+    }
+
+    pub fn attack(&mut self, requested_power: u32) -> u32 {
+        let requested_power = -(requested_power as i32);
+        self.charge(requested_power).abs_diff(0)
+    }
+
+    pub fn take_damage(&mut self, damage: u32) {
+        self.health = self.health.saturating_sub(damage);
+    }
+
+    pub fn repair(&mut self) -> Result<(), MovementError> {
+        const REPAIR_CHARGE: i32 = -(REPAIR_ENERGY_COST as i32);
+        if self.charge(REPAIR_CHARGE) != REPAIR_CHARGE {
+            return Err(MovementError::BatteryEmpty);
+        }
+        Ok(())
+    }
+
+    pub fn get_repaired(&mut self) {
+        self.health = MAX_HEALTH;
     }
 
     pub fn path(&self, direction: &Direction) -> Vec<Position> {

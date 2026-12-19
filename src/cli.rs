@@ -30,4 +30,11 @@ pub enum Command {
     TransferCharge {
         name: String,
     },
+    Attack {
+        name: String,
+        power: u32,
+    },
+    Repair {
+        name: String,
+    },
 }

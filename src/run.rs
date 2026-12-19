@@ -36,6 +36,14 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             info!(name = name, "called tranfer charge command");
             world.transfer_charge(&name)?;
         }
+        Command::Attack { name, power } => {
+            info!(name = name, "called power command");
+            world.attack_robot(&name, power)?;
+        }
+        Command::Repair { name } => {
+            info!(name = name, "called repair command");
+            world.repair_robot(&name)?;
+        }
     }
     info!(world = %world);
     world
