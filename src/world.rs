@@ -165,7 +165,9 @@ impl World {
             .iter()
             .filter(|robot| robot.position().distance(&position) == 1)
             .count();
-        let battery_level_per_robot = battery_level / robot_to_charge as u32 / 2;
+        let battery_level_per_robot = (battery_level / 2)
+            .checked_div(robot_to_charge as u32)
+            .unwrap_or(0);
         tracing::info!(battery_level_per_robot = battery_level_per_robot);
         let total_charged: i32 = self
             .robots
@@ -226,6 +228,8 @@ impl World {
 
 #[cfg(test)]
 mod tests {
+    use crate::robot::MovementError;
+
     use super::*;
 
     #[test]
@@ -403,5 +407,65 @@ mod tests {
                 Tile::Wall
             );
         }
+    }
+
+    #[test]
+    fn transfer_charge_distributes_energy() {
+        use crate::robot::MAX_BATTERY_LEVEL;
+        fn deplete_battery(robot: &mut Robot) {
+            for _ in 0..(MAX_BATTERY_LEVEL / 2) {
+                assert!(robot.move_robot(&Direction::Up { steps: 1 }).is_ok());
+                assert!(robot.move_robot(&Direction::Down).is_ok());
+            }
+            assert!(matches!(
+                robot.move_robot(&Direction::Down),
+                Err(MovementError::BatteryEmpty)
+            ));
+        }
+        let mut world = World::default();
+
+        let source = Robot::new("source", &Position { x: 0, y: 0 });
+        let mut first = Robot::new("first", &Position { x: 1, y: 0 });
+        let second = Robot::new("second", &Position { x: 0, y: 1 });
+        let mut distant = Robot::new("distant", &Position { x: 3, y: 3 });
+
+        deplete_battery(&mut first);
+        deplete_battery(&mut distant);
+
+        world.robots.extend([source, first, second, distant]);
+
+        let expected = MAX_BATTERY_LEVEL / 4;
+
+        assert!(world.transfer_charge("source").is_ok());
+
+        assert_eq!(
+            world.find_robot("source").unwrap().battery_level(),
+            MAX_BATTERY_LEVEL - expected
+        );
+        assert_eq!(world.find_robot("first").unwrap().battery_level(), expected);
+        assert_eq!(
+            world.find_robot("second").unwrap().battery_level(),
+            MAX_BATTERY_LEVEL
+        );
+        assert_eq!(world.find_robot("distant").unwrap().battery_level(), 0);
+    }
+
+    #[test]
+    fn transfer_charge_edge_cases() {
+        let mut world = World::default();
+        world
+            .robots
+            .push(Robot::new("source", &Position::default()));
+
+        assert!(matches!(
+            world.transfer_charge("unknown"),
+            Err(Error::RobotNotExisting(name)) if name == "unknown"
+        ));
+
+        assert!(world.transfer_charge("source").is_ok());
+        assert_eq!(
+            world.find_robot("source").unwrap().battery_level(),
+            crate::robot::MAX_BATTERY_LEVEL
+        );
     }
 }

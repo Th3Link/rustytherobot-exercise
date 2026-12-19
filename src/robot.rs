@@ -27,7 +27,7 @@ pub struct Robot {
 
 impl Movable for Robot {
     fn move_robot(&mut self, direction: &Direction) -> Result<(), MovementError> {
-        if self.battery_level <= 0 {
+        if self.battery_level == 0 {
             return Err(MovementError::BatteryEmpty);
         }
 
@@ -93,7 +93,9 @@ impl Robot {
 
     pub fn charge(&mut self, energy: i32) -> i32 {
         let old = self.battery_level as i32;
-        let new = (old + energy).clamp(0, MAX_BATTERY_LEVEL as i32);
+        let new = old
+            .saturating_add(energy)
+            .clamp(0, MAX_BATTERY_LEVEL as i32);
 
         self.battery_level = new as u32;
         new - old
@@ -125,8 +127,6 @@ impl Robot {
 
 #[cfg(test)]
 mod tests {
-    use crate::robot;
-
     use super::*;
 
     #[test]
@@ -196,7 +196,64 @@ mod tests {
         let mut robot = Robot::new(ROBOT_NAME, &Position::default());
 
         deplete_battery(&mut robot);
-        robot.charge();
+        robot.charge(MAX_BATTERY_LEVEL as i32);
         deplete_battery(&mut robot);
+    }
+
+    #[test]
+    fn charge_increases_decreases() {
+        let mut robot = Robot::new("", &Position::default());
+        robot.battery_level = 20;
+
+        assert_eq!(robot.charge(0), 0);
+        assert_eq!(robot.battery_level, 20);
+
+        assert_eq!(robot.charge(30), 30);
+        assert_eq!(robot.battery_level, 50);
+
+        assert_eq!(robot.charge(-20), -20);
+        assert_eq!(robot.battery_level, 30);
+    }
+
+    #[test]
+    fn charge_not_exceeds_limits() {
+        let mut robot = Robot::new("", &Position::default());
+        robot.battery_level = MAX_BATTERY_LEVEL - 10;
+
+        assert_eq!(robot.charge(30), 10);
+        assert_eq!(robot.battery_level, MAX_BATTERY_LEVEL);
+
+        robot.battery_level = 10;
+
+        assert_eq!(robot.charge(-30), -10);
+        assert_eq!(robot.battery_level, 0);
+    }
+
+    #[test]
+    fn charge_full_empty() {
+        let mut robot = Robot::new("", &Position::default());
+        robot.battery_level = MAX_BATTERY_LEVEL;
+        assert_eq!(robot.charge(10), 0);
+        assert_eq!(robot.battery_level, MAX_BATTERY_LEVEL);
+
+        robot.battery_level = 0;
+        assert_eq!(robot.charge(-10), 0);
+        assert_eq!(robot.battery_level, 0);
+    }
+
+    #[test]
+    fn charge_i32_limits() {
+        let mut robot = Robot::new("", &Position::default());
+        const HALF: u32 = MAX_BATTERY_LEVEL / 2;
+        robot.battery_level = HALF;
+        assert_eq!(robot.charge(i32::MIN), -(HALF as i32));
+        assert_eq!(robot.battery_level, 0);
+
+        robot.battery_level = HALF;
+        assert_eq!(
+            robot.charge(i32::MAX),
+            MAX_BATTERY_LEVEL as i32 - HALF as i32
+        );
+        assert_eq!(robot.battery_level, MAX_BATTERY_LEVEL);
     }
 }
