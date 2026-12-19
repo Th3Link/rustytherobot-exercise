@@ -32,6 +32,10 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             world.move_robot(&name, &direction)?;
         }
         Command::Info => {}
+        Command::TransferCharge { name } => {
+            info!(name = name, "called tranfer charge command");
+            world.transfer_charge(&name)?;
+        }
     }
     info!(world = %world);
     world

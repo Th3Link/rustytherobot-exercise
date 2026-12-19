@@ -29,8 +29,8 @@ impl Default for Config {
         Self {
             world_size_x: 13,
             world_size_y: 13,
-            wall_ratio: 0.16,
-            chargepad_ratio: 0.08,
+            wall_ratio: DEFAULT_WALL_RATIO,
+            chargepad_ratio: DEFAULT_CHARGEPAD_RATIO,
         }
     }
 }

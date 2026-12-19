@@ -27,4 +27,7 @@ pub enum Command {
         direction: Direction,
     },
     Info,
+    TransferCharge {
+        name: String,
+    },
 }

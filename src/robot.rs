@@ -4,7 +4,7 @@ use std::fmt::Display;
 use thiserror::Error;
 
 const MAX_UP_STPES: i32 = 3;
-const MAX_BATTERY_LEVEL: i32 = 200;
+pub const MAX_BATTERY_LEVEL: u32 = 200;
 
 #[derive(Debug, Error)]
 pub enum MovementError {
@@ -22,7 +22,7 @@ pub trait Movable {
 pub struct Robot {
     name: String,
     position: Position,
-    battery_level: i32,
+    battery_level: u32,
 }
 
 impl Movable for Robot {
@@ -37,19 +37,19 @@ impl Movable for Robot {
                     return Err(MovementError::TooFar);
                 }
                 self.position.y += steps;
-                self.battery_level -= steps;
+                self.battery_level = self.battery_level.saturating_sub(*steps as u32);
             }
             Direction::Down => {
                 self.position.y -= 1;
-                self.battery_level -= 1;
+                self.battery_level = self.battery_level.saturating_sub(1);
             }
             Direction::Left => {
                 self.position.x -= 1;
-                self.battery_level -= 1;
+                self.battery_level = self.battery_level.saturating_sub(1);
             }
             Direction::Right => {
                 self.position.x += 1;
-                self.battery_level -= 1;
+                self.battery_level = self.battery_level.saturating_sub(1);
             }
         }
         Ok(())
@@ -83,13 +83,20 @@ impl Robot {
         self.position
     }
 
+    pub fn battery_level(&self) -> u32 {
+        self.battery_level
+    }
     pub fn rename(&mut self, new_name: &str) {
         tracing::info!(robot = self.name, new_name = new_name, "renamed robot");
         self.name = String::from(new_name);
     }
 
-    pub fn charge(&mut self) {
-        self.battery_level = MAX_BATTERY_LEVEL;
+    pub fn charge(&mut self, energy: i32) -> i32 {
+        let old = self.battery_level as i32;
+        let new = (old + energy).clamp(0, MAX_BATTERY_LEVEL as i32);
+
+        self.battery_level = new as u32;
+        new - old
     }
 
     pub fn path(&self, direction: &Direction) -> Vec<Position> {

@@ -1,6 +1,6 @@
 mod tile;
 
-use crate::position::{self, Position};
+use crate::position::Position;
 use crate::robot::{Movable, Robot};
 use crate::{config::Config, direction::Direction};
 use rand::{rng, seq::SliceRandom};
@@ -154,7 +154,31 @@ impl World {
     fn find_robot_mut(&mut self, name: &str) -> Option<&mut Robot> {
         self.robots.iter_mut().find(|robot| robot.name() == name)
     }
-
+    pub fn transfer_charge(&mut self, name: &str) -> Result<(), Error> {
+        let robot = self
+            .find_robot(name)
+            .ok_or_else(|| Error::RobotNotExisting(String::from(name)))?;
+        let position = robot.position();
+        let battery_level = robot.battery_level();
+        let robot_to_charge = self
+            .robots
+            .iter()
+            .filter(|robot| robot.position().distance(&position) == 1)
+            .count();
+        let battery_level_per_robot = battery_level / robot_to_charge as u32 / 2;
+        tracing::info!(battery_level_per_robot = battery_level_per_robot);
+        let total_charged: i32 = self
+            .robots
+            .iter_mut()
+            .filter(|robot| robot.position().distance(&position) == 1)
+            .map(|robot| robot.charge(battery_level_per_robot as i32))
+            .sum();
+        tracing::info!(total_charged = total_charged);
+        self.find_robot_mut(name)
+            .ok_or_else(|| Error::RobotNotExisting(String::from(name)))?
+            .charge(-total_charged);
+        Ok(())
+    }
     pub fn move_robot(&mut self, name: &str, direction: &Direction) -> Result<(), Error> {
         // check for collisions
         // 1. find robot with name
@@ -179,7 +203,7 @@ impl World {
         if self.is_near_chargepad(&position) {
             self.find_robot_mut(name)
                 .ok_or_else(|| Error::RobotNotExisting(String::from(name)))?
-                .charge();
+                .charge(crate::robot::MAX_BATTERY_LEVEL as i32);
         }
         Ok(())
     }
